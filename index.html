@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>カロリー摂取 30日ログ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif; }
+  :focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+  canvas { display: block; }
+</style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen">
+<header class="bg-slate-800 border-b border-slate-700 sticky top-0 z-10">
+  <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+    <h1 class="text-lg md:text-xl font-bold">カロリー摂取 30日ログ</h1>
+    <span class="text-xs text-slate-400">app687</span>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-4 py-4 space-y-6">
+
+  <!-- Disclaimer (固定表示・太字赤) -->
+  <section role="alert" class="bg-red-950 border-l-4 border-red-500 p-3 rounded">
+    <p class="font-bold text-red-300 text-sm">医学助言ではありません</p>
+    <ul class="text-xs text-red-200 mt-1 list-disc pl-5 space-y-0.5">
+      <li>栄養士相談を推奨します</li>
+      <li>極端な制限/過剰は医師相談を必須としてください</li>
+      <li>娯楽/記録用途のみ</li>
+      <li>食品プリセットは公知一般概算値（個人差あり）</li>
+    </ul>
+  </section>
+
+  <!-- 基礎代謝 (Harris-Benedict) -->
+  <section class="bg-slate-800 rounded-lg border border-slate-700 p-4">
+    <h2 class="font-semibold mb-3 text-sky-300">基礎代謝目安 (Harris-Benedict)</h2>
+    <form id="bmr-form" class="grid grid-cols-2 md:grid-cols-5 gap-3" autocomplete="off">
+      <div>
+        <label for="bmr-sex" class="text-xs text-slate-400 block mb-1">性別</label>
+        <select id="bmr-sex" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="性別">
+          <option value="m">男性</option>
+          <option value="f">女性</option>
+        </select>
+      </div>
+      <div>
+        <label for="bmr-age" class="text-xs text-slate-400 block mb-1">年齢</label>
+        <input id="bmr-age" type="number" min="10" max="100" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="年齢">
+      </div>
+      <div>
+        <label for="bmr-height" class="text-xs text-slate-400 block mb-1">身長 (cm)</label>
+        <input id="bmr-height" type="number" min="80" max="230" step="0.1" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="身長">
+      </div>
+      <div>
+        <label for="bmr-weight" class="text-xs text-slate-400 block mb-1">体重 (kg)</label>
+        <input id="bmr-weight" type="number" min="20" max="250" step="0.1" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="体重">
+      </div>
+      <div class="flex items-end">
+        <button type="submit" class="w-full bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold rounded px-3 py-1.5">計算</button>
+      </div>
+    </form>
+    <p id="bmr-result" class="text-sm mt-3 text-sky-200">未入力</p>
+    <p class="text-xs text-slate-500 mt-1">Harris-Benedict 式 (1919): 男 = 66.5 + 13.75×W + 5.003×H − 6.755×A / 女 = 655.1 + 9.563×W + 1.850×H − 4.676×A</p>
+  </section>
+
+  <!-- 食事入力 -->
+  <section class="bg-slate-800 rounded-lg border border-slate-700 p-4">
+    <h2 class="font-semibold mb-3 text-sky-300">食事入力</h2>
+    <form id="meal-form" class="grid grid-cols-1 md:grid-cols-6 gap-3" autocomplete="off">
+      <div>
+        <label for="m-date" class="text-xs text-slate-400 block mb-1">日付</label>
+        <input id="m-date" type="date" required class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="日付">
+      </div>
+      <div>
+        <label for="m-slot" class="text-xs text-slate-400 block mb-1">枠</label>
+        <select id="m-slot" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="食事枠">
+          <option value="breakfast">朝</option>
+          <option value="lunch">昼</option>
+          <option value="dinner">夕</option>
+          <option value="snack">間食</option>
+        </select>
+      </div>
+      <div>
+        <label for="m-preset" class="text-xs text-slate-400 block mb-1">プリセット</label>
+        <select id="m-preset" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="プリセット食品">
+          <option value="">選択...</option>
+        </select>
+      </div>
+      <div>
+        <label for="m-kcal" class="text-xs text-slate-400 block mb-1">kcal</label>
+        <input id="m-kcal" type="number" min="0" max="3000" required class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="kcal">
+      </div>
+      <div>
+        <label for="m-memo" class="text-xs text-slate-400 block mb-1">メモ</label>
+        <input id="m-memo" type="text" maxlength="60" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="メモ">
+      </div>
+      <div class="flex items-end">
+        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded px-3 py-1.5">追加</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- 1日合計 -->
+  <section class="grid grid-cols-2 md:grid-cols-5 gap-3">
+    <div class="bg-slate-800 rounded-lg border border-slate-700 p-3">
+      <p class="text-xs text-slate-400">対象日</p>
+      <p id="s-day" class="text-sm font-bold">—</p>
+    </div>
+    <div class="bg-slate-800 rounded-lg border border-slate-700 p-3">
+      <p class="text-xs text-slate-400">朝 kcal</p>
+      <p id="s-breakfast" class="text-lg font-bold text-amber-300">0</p>
+    </div>
+    <div class="bg-slate-800 rounded-lg border border-slate-700 p-3">
+      <p class="text-xs text-slate-400">昼 kcal</p>
+      <p id="s-lunch" class="text-lg font-bold text-amber-300">0</p>
+    </div>
+    <div class="bg-slate-800 rounded-lg border border-slate-700 p-3">
+      <p class="text-xs text-slate-400">夕 kcal</p>
+      <p id="s-dinner" class="text-lg font-bold text-amber-300">0</p>
+    </div>
+    <div class="bg-slate-800 rounded-lg border border-slate-700 p-3">
+      <p class="text-xs text-slate-400">間食 + 合計</p>
+      <p id="s-snack" class="text-sm">間食 <span class="font-bold text-amber-300">0</span></p>
+      <p class="text-sm">合計 <span id="s-total" class="font-bold text-sky-300">0</span> kcal</p>
+    </div>
+  </section>
+
+  <!-- グラフ -->
+  <section class="bg-slate-800 rounded-lg border border-slate-700 p-4">
+    <h2 class="font-semibold mb-3 text-sky-300">30日 合計 kcal 推移</h2>
+    <div class="overflow-x-auto">
+      <canvas id="chart" width="900" height="280" aria-label="30日カロリー折れ線"></canvas>
+    </div>
+  </section>
+
+  <!-- 一覧 + 操作 -->
+  <section class="bg-slate-800 rounded-lg border border-slate-700 p-4">
+    <div class="flex flex-wrap gap-2 items-center justify-between mb-3">
+      <h2 class="font-semibold text-sky-300">記録一覧 (新しい順)</h2>
+      <div class="flex gap-2">
+        <button id="btn-csv" class="bg-slate-700 hover:bg-slate-600 text-xs font-semibold rounded px-3 py-1.5">CSV 出力</button>
+        <button id="btn-clear" class="bg-red-700 hover:bg-red-600 text-xs font-semibold rounded px-3 py-1.5">全削除</button>
+      </div>
+    </div>
+    <div id="list" class="space-y-1 max-h-96 overflow-y-auto text-sm" aria-live="polite"></div>
+  </section>
+
+</main>
+
+<script>
+(function(){
+  'use strict';
+  const KEY_LOG = 'app687-calorie-intake-log-30';
+  const KEY_BMR = 'app687-calorie-bmr-profile';
+
+  // プリセット 30 種（公知一般概算 kcal）
+  const PRESETS = [
+    ['白米 茶碗1杯 (150g)', 250], ['食パン 6枚切 1枚', 160], ['おにぎり 1個', 180],
+    ['味噌汁 1杯', 40], ['納豆 1パック', 90], ['卵 1個', 80],
+    ['焼き魚 1切', 200], ['唐揚げ 3個', 290], ['ハンバーグ 1個', 380],
+    ['カレーライス 1皿', 700], ['ラーメン 1杯', 500], ['うどん 1杯', 350],
+    ['そば 1杯', 320], ['パスタ 1皿', 600], ['ピザ 1切', 270],
+    ['牛丼 並', 660], ['天丼 1杯', 800], ['寿司 1人前 (10貫)', 500],
+    ['サラダ ボウル1杯', 80], ['野菜炒め 1皿', 220], ['豆腐 1/2丁', 100],
+    ['ヨーグルト 100g', 60], ['牛乳 200ml', 130], ['バナナ 1本', 90],
+    ['リンゴ 1個', 100], ['チョコ 1枚', 280], ['ポテチ 1袋', 340],
+    ['アイス 1個', 230], ['ビール 350ml', 140], ['コーヒー (砂糖入)', 30]
+  ];
+
+  const $ = id => document.getElementById(id);
+  const todayISO = () => {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0,10);
+  };
+
+  function loadLog(){ try { return JSON.parse(localStorage.getItem(KEY_LOG) || '[]'); } catch(e){ return []; } }
+  function saveLog(arr){ localStorage.setItem(KEY_LOG, JSON.stringify(arr)); }
+  function loadBmr(){ try { return JSON.parse(localStorage.getItem(KEY_BMR) || 'null'); } catch(e){ return null; } }
+  function saveBmr(o){ localStorage.setItem(KEY_BMR, JSON.stringify(o)); }
+
+  $('m-date').value = todayISO();
+  const presetSel = $('m-preset');
+  PRESETS.forEach((p,i) => {
+    const opt = document.createElement('option');
+    opt.value = String(i);
+    opt.textContent = `${p[0]} (${p[1]}kcal)`;
+    presetSel.appendChild(opt);
+  });
+  presetSel.addEventListener('change', () => {
+    const i = presetSel.value;
+    if (i === '') return;
+    $('m-kcal').value = PRESETS[i][1];
+    $('m-memo').value = PRESETS[i][0];
+  });
+
+  const bmrProfile = loadBmr();
+  if (bmrProfile){
+    $('bmr-sex').value = bmrProfile.sex;
+    $('bmr-age').value = bmrProfile.age;
+    $('bmr-height').value = bmrProfile.height;
+    $('bmr-weight').value = bmrProfile.weight;
+    renderBmr(bmrProfile);
+  }
+  $('bmr-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const sex = $('bmr-sex').value;
+    const age = parseFloat($('bmr-age').value);
+    const h = parseFloat($('bmr-height').value);
+    const w = parseFloat($('bmr-weight').value);
+    if (!(age>0 && h>0 && w>0)){ $('bmr-result').textContent = '全項目を入力してください'; return; }
+    const profile = { sex, age, height: h, weight: w };
+    saveBmr(profile);
+    renderBmr(profile);
+  });
+  function renderBmr(p){
+    const bmr = p.sex === 'm'
+      ? 66.5 + 13.75*p.weight + 5.003*p.height - 6.755*p.age
+      : 655.1 + 9.563*p.weight + 1.850*p.height - 4.676*p.age;
+    const tdee = bmr * 1.5; // 軽い活動係数 (一般参考)
+    $('bmr-result').textContent = `基礎代謝 ${Math.round(bmr)} kcal/日 ・ 目安総消費 (係数1.5) ${Math.round(tdee)} kcal/日`;
+  }
+
+  $('meal-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const entry = {
+      id: Date.now() + '-' + Math.random().toString(36).slice(2,8),
+      date: $('m-date').value,
+      slot: $('m-slot').value,
+      kcal: parseInt($('m-kcal').value, 10),
+      memo: $('m-memo').value.trim()
+    };
+    if (!entry.date || !(entry.kcal>=0)) return;
+    const log = loadLog();
+    log.push(entry);
+    saveLog(log);
+    $('m-kcal').value = '';
+    $('m-memo').value = '';
+    presetSel.value = '';
+    render();
+  });
+
+  $('btn-csv').addEventListener('click', () => {
+    const log = loadLog();
+    const rows = [['date','slot','kcal','memo']];
+    log.sort((a,b) => a.date.localeCompare(b.date)).forEach(e => {
+      rows.push([e.date, e.slot, String(e.kcal), (e.memo || '').replace(/[",\n]/g,' ')]);
+    });
+    const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `calorie-${todayISO()}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  $('btn-clear').addEventListener('click', () => {
+    if (!confirm('全記録を削除しますか？')) return;
+    saveLog([]);
+    render();
+  });
+
+  const SLOT_LABEL = { breakfast: '朝', lunch: '昼', dinner: '夕', snack: '間食' };
+  function render(){
+    const log = loadLog();
+    // 1日合計 = 直近日付
+    let target = todayISO();
+    if (log.length){
+      const sorted = [...log].sort((a,b) => b.date.localeCompare(a.date));
+      target = sorted[0].date;
+    }
+    $('s-day').textContent = target;
+    const day = log.filter(e => e.date === target);
+    const sum = { breakfast: 0, lunch: 0, dinner: 0, snack: 0 };
+    day.forEach(e => { if (sum[e.slot] !== undefined) sum[e.slot] += e.kcal; });
+    $('s-breakfast').textContent = sum.breakfast;
+    $('s-lunch').textContent = sum.lunch;
+    $('s-dinner').textContent = sum.dinner;
+    $('s-snack').textContent = sum.snack;
+    $('s-total').textContent = sum.breakfast + sum.lunch + sum.dinner + sum.snack;
+
+    // list
+    const list = $('list');
+    list.innerHTML = '';
+    [...log].sort((a,b) => (b.date+b.id).localeCompare(a.date+a.id)).slice(0, 200).forEach(e => {
+      const row = document.createElement('div');
+      row.className = 'flex items-center justify-between bg-slate-900 border border-slate-700 rounded px-2 py-1.5';
+      row.innerHTML = `<span class="text-xs"><span class="text-slate-400">${e.date}</span> <span class="text-sky-300 font-semibold">${SLOT_LABEL[e.slot]||e.slot}</span> ${e.kcal}kcal <span class="text-slate-300">${(e.memo||'').replace(/[<>&]/g,'')}</span></span>`;
+      const btn = document.createElement('button');
+      btn.className = 'text-xs text-red-400 hover:text-red-300 ml-2';
+      btn.setAttribute('aria-label', '削除');
+      btn.textContent = '削除';
+      btn.addEventListener('click', () => {
+        const cur = loadLog().filter(x => x.id !== e.id);
+        saveLog(cur);
+        render();
+      });
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+
+    drawChart();
+  }
+
+  function drawChart(){
+    const canvas = $('chart'), ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(0,0,W,H);
+    const padL = 50, padR = 20, padT = 20, padB = 30;
+    const log = loadLog(), today = new Date(), labels = [], sums = [];
+    for (let i=29; i>=0; i--){
+      const d = new Date(today); d.setDate(d.getDate() - i);
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      const iso = d.toISOString().slice(0,10);
+      labels.push(iso);
+      sums.push(log.filter(e => e.date === iso).reduce((a,e) => a + e.kcal, 0));
+    }
+    const maxV = Math.max(2500, ...sums) * 1.1;
+    ctx.strokeStyle = '#1e293b'; ctx.fillStyle = '#64748b'; ctx.font = '10px sans-serif';
+    for (let i=0; i<=5; i++){
+      const y = padT + (H - padT - padB) * i / 5;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+      ctx.fillText(String(Math.round(maxV * (1 - i/5))), 5, y + 3);
+    }
+    const xStep = (W - padL - padR) / 29;
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.beginPath();
+    sums.forEach((v, i) => {
+      const x = padL + xStep * i, y = padT + (H - padT - padB) * (1 - v/maxV);
+      if (i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    ctx.fillStyle = '#38bdf8';
+    sums.forEach((v, i) => {
+      const x = padL + xStep * i, y = padT + (H - padT - padB) * (1 - v/maxV);
+      ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI*2); ctx.fill();
+    });
+    ctx.fillStyle = '#94a3b8';
+    labels.forEach((l, i) => {
+      if (i % 5 === 0 || i === 29) ctx.fillText(l.slice(5), padL + xStep*i - 12, H - 10);
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
